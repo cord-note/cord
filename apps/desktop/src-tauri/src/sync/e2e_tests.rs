@@ -13,8 +13,12 @@ use crate::sync::client::{Client, SyncError};
 use crate::sync::state::{reconcile, SyncState};
 use crate::sync::{actions, engine};
 
-// Fixture password for throwaway accounts in temp folders.
-const PW: &str = "pw-test-sync-1";
+// Random password for throwaway accounts, made once per test run.
+fn pw() -> &'static str {
+    use std::hash::{BuildHasher, RandomState};
+    static PW: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PW.get_or_init(|| format!("pw-{:016x}", RandomState::new().hash_one(std::process::id())))
+}
 
 struct Server {
     _dir: tempfile::TempDir,
@@ -41,7 +45,7 @@ impl Server {
 fn device() -> (tempfile::TempDir, Shared) {
     let dir = tempfile::tempdir().unwrap();
     let core: Shared = Arc::new(Core::open(dir.path().to_path_buf()).unwrap());
-    let user = core.accounts(|a| a.fast().register("ola", PW)).unwrap();
+    let user = core.accounts(|a| a.fast().register("ola", pw())).unwrap();
     core.sign_in(&user.id).unwrap();
     (dir, core)
 }
@@ -81,8 +85,8 @@ async fn pair() -> Pair {
     let srv = server().await;
     let (a_dir, a) = device();
     let (b_dir, b) = device();
-    let a_conn = actions::add_server(&a, &srv.base, "ola", PW, Some(&srv.invite()), "laptop").await.unwrap().id;
-    let b_conn = actions::add_server(&b, &srv.base, "ola", PW, None, "desktop").await.unwrap().id;
+    let a_conn = actions::add_server(&a, &srv.base, "ola", pw(), Some(&srv.invite()), "laptop").await.unwrap().id;
+    let b_conn = actions::add_server(&b, &srv.base, "ola", pw(), None, "desktop").await.unwrap().id;
 
     let (vault, note) = a
         .session(|s| {

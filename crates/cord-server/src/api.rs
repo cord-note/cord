@@ -78,7 +78,7 @@ async fn redeem(State(server): State<Shared>, Json(req): Json<Redeem>) -> Result
         auth::redeem(db, &req.code, &req.username, &req.password, &req.device_name, cost, now())
     })
     .await?;
-    eprintln!("[server] new account {user_id}");
+    eprintln!("[server] new account");
     Ok(Json(SignedIn { token, user_id }))
 }
 
