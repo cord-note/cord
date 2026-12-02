@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::core::Shared;
+use crate::mcp::server::{emit_clients, Clients};
 
 /// Tools that change data. They are only offered while editing is on.
 pub const WRITE_TOOLS: [&str; 6] = ["create_note", "append_to_note", "set_field", "tag", "untag", "move_to_trash"];
@@ -25,6 +26,28 @@ pub const WRITE_TOOLS: [&str; 6] = ["create_note", "append_to_note", "set_field"
 pub struct Access {
     pub vaults: HashSet<String>,
     pub edit: bool,
+    /// Tools switched off one by one.
+    pub disabled: HashSet<String>,
+    /// Client names that may not connect.
+    pub blocked: HashSet<String>,
+}
+
+pub const BLOCKED: &str = "Cord blocked this client. Unblock it in Cord's Agents tab.";
+
+/// This session's entry in the live client list; removed when the session ends.
+pub(crate) struct Slot {
+    id: u64,
+    clients: Clients,
+    events: Option<tauri::AppHandle>,
+    name: std::sync::Mutex<Option<String>>,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if self.clients.gone(self.id) {
+            emit_clients(self.events.as_ref(), &self.clients);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -33,6 +56,7 @@ pub struct CordMcp {
     events: Option<tauri::AppHandle>,
     user: String,
     access: Arc<Access>,
+    slot: Option<Arc<Slot>>,
     pub(crate) tool_router: ToolRouter<CordMcp>,
 }
 
@@ -159,7 +183,21 @@ impl CordMcp {
                 tool_router.remove_route(name);
             }
         }
-        Self { core, events, user, access, tool_router }
+        for name in &access.disabled {
+            tool_router.remove_route(name);
+        }
+        Self { core, events, user, access, slot: None, tool_router }
+    }
+
+    /// Track this session in the live client list.
+    pub fn with_clients(mut self, clients: Clients) -> Self {
+        let id = Clients::next_id();
+        self.slot = Some(Arc::new(Slot { id, clients, events: self.events.clone(), name: std::sync::Mutex::new(None) }));
+        self
+    }
+
+    fn client_name(&self) -> Option<String> {
+        self.slot.as_ref().and_then(|s| s.name.lock().ok().and_then(|n| n.clone()))
     }
 
     // ── Read tools ───────────────────────────────────────────────────────────
@@ -259,6 +297,9 @@ impl CordMcp {
         &self,
         f: impl FnOnce(&mut Session, &Access) -> cord_core::Result<T> + Send + 'static,
     ) -> Result<T, McpError> {
+        if self.client_name().is_some_and(|n| self.access.blocked.contains(&n)) {
+            return Err(McpError::invalid_request(BLOCKED, None));
+        }
         let (core, user, access) = (self.core.clone(), self.user.clone(), self.access.clone());
         tokio::task::spawn_blocking(move || {
             if core.user_id().as_deref() != Some(user.as_str()) {
@@ -279,7 +320,11 @@ impl CordMcp {
             target: target.map(str::to_owned),
             ok: result.is_ok(),
             error: result.as_ref().err().map(|e| e.message.to_string()),
+            client: self.client_name(),
         };
+        if let Some(slot) = &self.slot {
+            slot.clients.called(slot.id);
+        }
         let _ = agents::log_activity(&self.core.layout, &self.user, &entry);
         self.emit("agent-activity", json!(entry));
         let value = result?;
@@ -503,6 +548,27 @@ impl CordMcp {
 // The per-session router, so write tools removed in `new` stay removed.
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for CordMcp {
+    /// Note who connected; refuse a blocked client.
+    async fn initialize(
+        &self,
+        request: InitializeRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<InitializeResult, McpError> {
+        let name = request.client_info.name.clone();
+        if self.access.blocked.contains(&name) {
+            return Err(McpError::invalid_request(BLOCKED, None));
+        }
+        if let Some(slot) = &self.slot {
+            if let Ok(mut n) = slot.name.lock() {
+                *n = Some(name.clone());
+            }
+            slot.clients.connected(slot.id, &name, &request.client_info.version);
+            emit_clients(slot.events.as_ref(), &slot.clients);
+        }
+        context.peer.set_peer_info(request.clone());
+        self.negotiate_initialize(&request)
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("cord", env!("CARGO_PKG_VERSION")))
@@ -515,7 +581,7 @@ impl ServerHandler for CordMcp {
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -564,7 +630,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn server(w: &World, edit: bool) -> CordMcp {
-        let access = Access { vaults: [w.open.clone()].into_iter().collect(), edit };
+        let access = Access { vaults: [w.open.clone()].into_iter().collect(), edit, disabled: HashSet::new(), blocked: HashSet::new() };
         CordMcp::new(w.core.clone(), None, w.user.clone(), Arc::new(access))
     }
 

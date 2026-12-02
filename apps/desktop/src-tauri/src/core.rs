@@ -19,6 +19,8 @@ pub struct Core {
     machine: Mutex<Connection>,
     device_id: String,
     session: Mutex<Option<Session>>,
+    /// Signalled on every sign in and sign out (the agent server follows it).
+    pub user_changed: tokio::sync::Notify,
 }
 
 impl Core {
@@ -42,7 +44,7 @@ impl Core {
         let layout = DataLayout::new(root);
         let machine = store::open_machine(&layout).map_err(err)?;
         let device_id = device::device_id(&machine, now()).map_err(err)?;
-        Ok(Self { layout, machine: Mutex::new(machine), device_id, session: Mutex::new(None) })
+        Ok(Self { layout, machine: Mutex::new(machine), device_id, session: Mutex::new(None), user_changed: tokio::sync::Notify::new() })
     }
 
     pub fn accounts<T>(&self, f: impl FnOnce(&Accounts<'_>) -> cord_core::Result<T>) -> Result<T, String> {
@@ -75,6 +77,8 @@ impl Core {
             eprintln!("[core] could not index {} note(s)", report.failed.len());
         }
         *guard = Some(session);
+        drop(guard);
+        self.user_changed.notify_one();
         Ok(())
     }
 
@@ -82,6 +86,7 @@ impl Core {
         if let Ok(mut guard) = self.session.lock() {
             *guard = None;
         }
+        self.user_changed.notify_one();
     }
 }
 

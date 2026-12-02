@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Database, Trash2, Settings, Lock, Plus, Link2, GripVertical, FolderOpen, Archive, Bot } from 'lucide-react';
+import { Database, Trash2, Settings, Lock, Plus, Link2, GripVertical, FolderOpen, Archive, Cable } from 'lucide-react';
 import { useVaultStore } from '../store/vaults';
 import { useNoteStore } from '../store/notes';
 import { useTagStore } from '../store/tags';
 import { useAuthStore } from '../store/auth';
 import { useUIStore } from '../store/ui';
 import { useAgentsStore } from '../store/agents';
+import { agentsMode } from './agents/agentsLib';
 import { useSetting } from '../settings';
 import { randomVaultColor } from '@shared/constants/vaultColors';
 import { openContextMenu, type MenuEntry } from '../store/contextMenu';
@@ -15,6 +16,15 @@ interface Props {
   activeView:  'notes' | 'trash';
   onOpenTrash: () => void;
 }
+
+const AGENT_TITLES: Record<ReturnType<typeof agentsMode>, string> = {
+  deviceOff: 'Agents (off on this device)',
+  off: 'Agents (off)',
+  paused: 'Agents (paused)',
+  noToken: 'Agents (needs a token)',
+  starting: 'Agents (starting)',
+  running: 'Agents (running)',
+};
 
 export default function VaultSidebar({ activeView, onOpenTrash }: Props) {
   const [expanded, setExpanded]           = useState(false);
@@ -43,7 +53,8 @@ export default function VaultSidebar({ activeView, onOpenTrash }: Props) {
   const lock = useAuthStore((s) => s.lock);
   const { openSettings, view, setView } = useUIStore();
   const distinctVaultColors = useSetting('vaults.distinctColors');
-  const agentsRunning = useAgentsStore((s) => !!s.state?.allow && s.state.port !== null);
+  const agentStatus = useAgentsStore((s) => (s.state ? agentsMode(s.state, Date.now()) : 'off'));
+  const agentsRunning = agentStatus === 'running';
   const lastCallAt = useAgentsStore((s) => s.lastCallAt);
   // Flash the Agents icon briefly whenever an agent calls Cord.
   const [agentFlash, setAgentFlash] = useState(false);
@@ -296,12 +307,12 @@ export default function VaultSidebar({ activeView, onOpenTrash }: Props) {
             </button>
 
             <button
-              className={`${styles.navBtn} cord-sidebar__item ${view === 'agents' ? `${styles.navActive} cord-sidebar__item--active` : ''}`}
+              className={`${styles.navBtn} cord-sidebar__item ${view === 'agents' ? `${styles.navActive} cord-sidebar__item--active` : ''} ${agentsRunning ? '' : styles.agentsOff}`}
               onClick={() => setView(view === 'agents' ? 'notes' : 'agents')}
-              title={agentsRunning ? 'Agents (running)' : 'Agents'}
+              title={AGENT_TITLES[agentStatus]}
             >
               <span className={styles.agentIcon}>
-                <Bot size={17} strokeWidth={1.75} className={styles.navIcon} />
+                <Cable size={17} strokeWidth={1.75} className={styles.navIcon} />
                 {agentsRunning && <span className={`${styles.agentDot} ${agentFlash ? styles.agentDotFlash : ''}`} />}
               </span>
               {expanded && <span className={styles.navLabel}>Agents</span>}
