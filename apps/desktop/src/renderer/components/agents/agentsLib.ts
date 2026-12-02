@@ -1,4 +1,4 @@
-import type { AgentActivity } from '@shared/types';
+import type { AgentActivity, AgentsState } from '@shared/types';
 
 export interface ToolInfo { name: string; label: string; write: boolean }
 
@@ -31,10 +31,47 @@ export function verb(tool: string): string {
 
 export type ActivityFilter = 'all' | 'edits' | 'failed';
 
-export function filterActivity(list: AgentActivity[], filter: ActivityFilter): AgentActivity[] {
-  if (filter === 'failed') return list.filter((a) => !a.ok);
-  if (filter === 'edits') return list.filter((a) => TOOLS.some((t) => t.write && t.name === a.tool));
-  return list;
+/** Filter by kind, and by client name when one is given. */
+export function filterActivity(list: AgentActivity[], filter: ActivityFilter, client: string | null = null): AgentActivity[] {
+  const byClient = client === null ? list : list.filter((a) => (a.client ?? null) === client);
+  if (filter === 'failed') return byClient.filter((a) => !a.ok);
+  if (filter === 'edits') return byClient.filter((a) => TOOLS.some((t) => t.write && t.name === a.tool));
+  return byClient;
+}
+
+/** Client names seen in the log, most recent first. */
+export function clientNames(list: AgentActivity[]): string[] {
+  const seen: string[] = [];
+  for (const a of list) if (a.client && !seen.includes(a.client)) seen.push(a.client);
+  return seen;
+}
+
+export interface DayStats { calls: number; errors: number; lastError: AgentActivity | null }
+
+/** Calls and errors since local midnight, and the newest error in the log. */
+export function todayStats(list: AgentActivity[], now: number): DayStats {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const today = list.filter((a) => a.at >= midnight.getTime());
+  return { calls: today.length, errors: today.filter((a) => !a.ok).length, lastError: list.find((a) => !a.ok) ?? null };
+}
+
+/** What the agent server is doing, for the sidebar and the Agents tab. */
+export type AgentsMode = 'deviceOff' | 'off' | 'paused' | 'noToken' | 'starting' | 'running';
+
+export function agentsMode(s: AgentsState, now: number): AgentsMode {
+  if (!s.deviceEnabled) return 'deviceOff';
+  if (!s.allow) return 'off';
+  if (s.pausedUntil !== null && s.pausedUntil > now) return 'paused';
+  if (!s.hasToken) return 'noToken';
+  return s.port !== null ? 'running' : 'starting';
+}
+
+/** "14:30" today, or a short date and time. */
+export function clockTime(at: number, now: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString()} ${time}`;
 }
 
 /** How often each tool was called in the log. */
