@@ -16,7 +16,7 @@ import type {
   ConfigFileName, ThemeLibraryScan, ThemeImportResult, RawThemeScan,
   TagField, CreateFieldInput, UpdateFieldInput, SetFieldValueInput, NoteFields,
   TagView, UpdateViewInput, TagRow,
-  AgentsState, UpdateAgentsInput, AgentActivity,
+  AgentsState, UpdateAgentsInput, AgentActivity, AgentClient,
   SyncServer, AddSyncServerInput, SyncServerVault, SyncStatus,
 } from '@shared/types';
 import { assembleLibrary } from '@shared/theming/assembleLibrary';
@@ -72,6 +72,10 @@ export const api = {
     update:   (data: UpdateAgentsInput) => invoke<AgentsState>('agents_update', { data }),
     newToken: ()                        => invoke<{ token: string }>('agents_new_token'),
     activity: ()                        => invoke<AgentActivity[]>('agents_activity'),
+    clients:  ()                        => invoke<AgentClient[]>('agents_clients'),
+    setDevice: (enabled: boolean)       => invoke<AgentsState>('agents_set_device', { data: { enabled } }),
+    pause:    (minutes: number | null)  => invoke<AgentsState>('agents_pause', { data: { minutes } }),
+    block:    (name: string, blocked: boolean) => invoke<AgentsState>('agents_block', { data: { name, blocked } }),
   },
 
   sync: {

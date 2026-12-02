@@ -403,6 +403,8 @@
 
 /* Agents: a dot on the icon while the server runs; it flashes on each call. */
 .agentIcon { position: relative; display: inline-flex; }
+/* Agents not running: grey like Connections, but still clickable. */
+.agentsOff .agentIcon, .agentsOff .navLabel { opacity: 0.35; }
 .agentDot {
   position: absolute; right: -2px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%;
   background: var(--accent); box-shadow: 0 0 0 2px var(--bg-sidebar);

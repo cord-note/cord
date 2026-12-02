@@ -101,6 +101,10 @@ macro_rules! with_commands {
             $crate::commands::agents::agents_update,
             $crate::commands::agents::agents_new_token,
             $crate::commands::agents::agents_activity,
+            $crate::commands::agents::agents_clients,
+            $crate::commands::agents::agents_set_device,
+            $crate::commands::agents::agents_pause,
+            $crate::commands::agents::agents_block,
             // sync
             $crate::commands::sync::sync_servers,
             $crate::commands::sync::sync_add_server,
@@ -146,13 +150,18 @@ pub fn run() {
                     app.manage::<Shared>(Arc::new(core));
                     app.manage(McpState::default());
                     app.manage(crate::sync::state::SyncState::default());
-                    // Keep the MCP server and the sync tasks in step with who is signed in.
+                    // The agent server wakes only when something changes; no polling.
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        let core = handle.state::<Shared>().inner().clone();
+                        let state = handle.state::<McpState>();
+                        mcp_server::follow(core, Some(handle.clone()), &state).await;
+                    });
+                    // Keep the sync tasks in step with who is signed in.
                     let handle = app.handle().clone();
                     tauri::async_runtime::spawn(async move {
                         loop {
                             let core = handle.state::<Shared>().inner().clone();
-                            let state = handle.state::<McpState>();
-                            mcp_server::reconcile(core.clone(), Some(handle.clone()), &state).await;
                             let sync_state = handle.state::<crate::sync::state::SyncState>();
                             crate::sync::state::reconcile(core.clone(), Some(handle.clone()), &sync_state).await;
                             tokio::time::sleep(Duration::from_secs(1)).await;
