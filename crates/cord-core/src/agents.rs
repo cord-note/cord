@@ -9,6 +9,8 @@ use crate::Result;
 pub const SETTINGS_FILE: &str = "agents.json";
 pub const ACTIVITY_FILE: &str = "agent-activity.jsonl";
 pub const MAX_ACTIVITY: usize = 200;
+/// Device-wide switch, beside the data (not per user).
+pub const DEVICE_FILE: &str = "agents-device.json";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -21,6 +23,53 @@ pub struct AgentSettings {
     pub vaults: Vec<String>,
     /// SHA-256 of the token, hex. The token itself is never stored.
     pub token_hash: Option<String>,
+    /// Agents are paused until this time (unix ms).
+    pub paused_until: Option<i64>,
+    /// Tools switched off one by one.
+    pub disabled_tools: Vec<String>,
+    /// Client names (from their MCP handshake) that may not connect.
+    pub blocked_clients: Vec<String>,
+}
+
+impl AgentSettings {
+    pub fn paused(&self, now: i64) -> bool {
+        self.paused_until.is_some_and(|t| t > now)
+    }
+}
+
+/// The device-wide switch. On unless turned off.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DeviceSettings {
+    pub enabled: bool,
+}
+
+impl Default for DeviceSettings {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
+pub fn device(layout: &DataLayout) -> DeviceSettings {
+    device_at(layout.root())
+}
+
+/// Read the switch from a data directory; used by the bridge too.
+pub fn device_at(root: &std::path::Path) -> DeviceSettings {
+    std::fs::read_to_string(root.join(DEVICE_FILE))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+pub fn set_device(layout: &DataLayout, settings: &DeviceSettings) -> Result<()> {
+    let root = layout.root();
+    std::fs::create_dir_all(root)?;
+    let text = serde_json::to_string_pretty(settings).map_err(|e| crate::Error::Invalid(e.to_string()))?;
+    let tmp = root.join(format!("{DEVICE_FILE}.tmp"));
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, root.join(DEVICE_FILE))?;
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,6 +80,9 @@ pub struct Activity {
     pub target: Option<String>,
     pub ok: bool,
     pub error: Option<String>,
+    /// The client's name, when it gave one. Older entries have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<String>,
 }
 
 pub fn load(layout: &DataLayout, user_id: &str) -> Result<AgentSettings> {
@@ -109,7 +161,7 @@ mod tests {
     fn settings_default_to_off_and_round_trip() {
         let (_d, l) = layout();
         assert_eq!(load(&l, "u1").unwrap(), AgentSettings::default());
-        let s = AgentSettings { allow: true, edit: false, vaults: vec!["v1".into()], token_hash: None };
+        let s = AgentSettings { allow: true, vaults: vec!["v1".into()], ..Default::default() };
         save(&l, "u1", &s).unwrap();
         assert_eq!(load(&l, "u1").unwrap(), s);
         assert!(load(&l, "u2").unwrap() == AgentSettings::default(), "per user");
@@ -132,10 +184,37 @@ mod tests {
     fn the_activity_log_keeps_the_newest_entries() {
         let (_d, l) = layout();
         for i in 0..(MAX_ACTIVITY + 5) {
-            log_activity(&l, "u1", &Activity { at: i as i64, tool: "search".into(), target: None, ok: true, error: None }).unwrap();
+            log_activity(&l, "u1", &Activity { at: i as i64, tool: "search".into(), target: None, ok: true, error: None, client: None }).unwrap();
         }
         let all = activity(&l, "u1").unwrap();
         assert_eq!(all.len(), MAX_ACTIVITY);
         assert_eq!(all[0].at, (MAX_ACTIVITY + 4) as i64, "newest first");
+    }
+
+    #[test]
+    fn the_device_switch_defaults_on_and_round_trips() {
+        let (_d, l) = layout();
+        assert!(device(&l).enabled);
+        set_device(&l, &DeviceSettings { enabled: false }).unwrap();
+        assert!(!device(&l).enabled);
+        std::fs::write(l.root().join(DEVICE_FILE), "junk").unwrap();
+        assert!(device(&l).enabled, "a damaged file falls back to on");
+    }
+
+    #[test]
+    fn old_activity_lines_without_a_client_still_load() {
+        let (_d, l) = layout();
+        let dir = l.user_dir("u1").unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(ACTIVITY_FILE), "{\"at\":1,\"tool\":\"search\",\"target\":null,\"ok\":true,\"error\":null}
+").unwrap();
+        assert_eq!(activity(&l, "u1").unwrap()[0].client, None);
+    }
+
+    #[test]
+    fn a_pause_ends_at_its_time() {
+        let s = AgentSettings { paused_until: Some(100), ..Default::default() };
+        assert!(s.paused(99));
+        assert!(!s.paused(100));
     }
 }

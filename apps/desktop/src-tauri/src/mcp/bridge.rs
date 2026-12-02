@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use crate::mcp::server::PORT_FILE;
 
 pub const CLOSED: &str = "Cord is locked or closed. Open and unlock it, then try again.";
+pub const OFF: &str = "Agents are turned off in Cord on this device. Turn them on in Cord's Agents tab.";
 const BAD_TOKEN: &str = "Cord refused the token. Copy a fresh one from Settings → Agents.";
 
 /// Runs until stdin closes; returns the process exit code.
@@ -62,6 +63,9 @@ impl Link {
         if is_init {
             self.init = Some(line.to_owned());
             self.session = None;
+        }
+        if self.port_file.parent().is_some_and(|root| !cord_core::agents::device_at(root).enabled) {
+            return Err(OFF.to_owned());
         }
         let port = read_port(&self.port_file).ok_or_else(|| CLOSED.to_owned())?;
         if self.port.is_some_and(|p| p != port) && !is_init {
@@ -176,6 +180,14 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&reply).unwrap();
         assert_eq!((v["id"].as_i64(), v["error"]["message"].as_str()), (Some(7), Some(CLOSED)));
         assert!(error_reply(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, CLOSED).is_none(), "notifications get no reply");
+    }
+
+    #[tokio::test]
+    async fn says_so_when_agents_are_off_for_the_device() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(cord_core::agents::DEVICE_FILE), r#"{"enabled":false}"#).unwrap();
+        let mut link = Link::new(dir.path().join(PORT_FILE), "t");
+        assert_eq!(link.forward(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#).await.unwrap_err(), OFF);
     }
 
     #[test]

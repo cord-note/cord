@@ -5,7 +5,6 @@ pub mod mcp;
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
 use cord_core::data_dir;
 use cord_core::services::attachments;
@@ -100,6 +99,10 @@ macro_rules! with_commands {
             $crate::commands::agents::agents_update,
             $crate::commands::agents::agents_new_token,
             $crate::commands::agents::agents_activity,
+            $crate::commands::agents::agents_clients,
+            $crate::commands::agents::agents_set_device,
+            $crate::commands::agents::agents_pause,
+            $crate::commands::agents::agents_block,
         ])
     };
 }
@@ -132,15 +135,12 @@ pub fn run() {
                 Ok(core) => {
                     app.manage::<Shared>(Arc::new(core));
                     app.manage(McpState::default());
-                    // Agents: keep the MCP server in step with who is signed in.
+                    // The agent server wakes only when something changes; no polling.
                     let handle = app.handle().clone();
                     tauri::async_runtime::spawn(async move {
-                        loop {
-                            let core = handle.state::<Shared>().inner().clone();
-                            let state = handle.state::<McpState>();
-                            mcp_server::reconcile(core, Some(handle.clone()), &state).await;
-                            tokio::time::sleep(Duration::from_secs(1)).await;
-                        }
+                        let core = handle.state::<Shared>().inner().clone();
+                        let state = handle.state::<McpState>();
+                        mcp_server::follow(core, Some(handle.clone()), &state).await;
                     });
                 }
                 Err(message) => {

@@ -507,14 +507,33 @@ export interface AgentsState {
   hasToken: boolean;
   /** The local server's port while it runs. */
   port: number | null;
+  /** When the server started (unix ms), while it runs. */
+  since: number | null;
   /** This Cord executable, for the client config. */
   exe: string;
+  /** The switch for the whole device. Off means no server for anyone. */
+  deviceEnabled: boolean;
+  /** Paused until this time (unix ms), or null. */
+  pausedUntil: number | null;
+  disabledTools: string[];
+  blockedClients: string[];
 }
 
 export interface UpdateAgentsInput {
   allow: boolean;
   edit: boolean;
   vaults: string[];
+  disabledTools?: string[];
+}
+
+/** A client with a live session. Sessions end after 5 minutes idle. */
+export interface AgentClient {
+  id: number;
+  name: string;
+  version: string;
+  connectedAt: number;
+  lastCall: number | null;
+  calls: number;
 }
 
 export interface AgentActivity {
@@ -523,6 +542,8 @@ export interface AgentActivity {
   target: string | null;
   ok: boolean;
   error: string | null;
+  /** The client's name; older entries have none. */
+  client?: string | null;
   /** The note the call touched, when the target names one (or one of its blocks). */
   note: { id: string; title: string; vaultId: string; deleted: boolean } | null;
 }
