@@ -55,9 +55,7 @@ export default function NotesPage() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reload notes+tags on vault switch; collapse panel when no vault.
-  // Selecting a vault also reveals the note panel — switching vaults is meant
-  // to land you in that vault's notes, which is pointless with the list hidden.
+  // Reload notes+tags on vault switch and reveal the note panel; collapse it when no vault.
   useEffect(() => {
     if (activeVaultId) { loadNotes(activeVaultId); loadTags(activeVaultId); setPanelCollapsed(false); }
     else setPanelCollapsed(true);

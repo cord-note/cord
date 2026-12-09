@@ -255,7 +255,7 @@ fn clip(value: &Value, max: usize) -> Option<String> {
     (!s.is_empty()).then(|| s.chars().take(max).collect())
 }
 
-/// `dark_mode-two` -> `Dark Mode Two`, as titleCase in ThemeLibraryService.ts.
+/// `dark_mode-two` -> `Dark Mode Two`.
 fn title_case(name: &str) -> String {
     let spaced = Regex::new(r"[-_]+").unwrap().replace_all(name, " ");
     let mut out = String::with_capacity(spaced.len());

@@ -25,12 +25,8 @@ export interface UseHoldActionResult {
 }
 
 /**
- * Press-and-hold to confirm a destructive action.
- *
- * Replaces the native `confirm()` dialogs the app used for deletes and
- * archives. The caller is responsible for rendering the progress feedback —
- * `HoldButton` does this, and should be preferred over calling the hook
- * directly unless you need custom chrome.
+ * Press-and-hold to confirm a destructive action. The caller draws the
+ * progress; `HoldButton` does this for you.
  */
 export function useHoldAction({
   durationMs,

@@ -3,12 +3,7 @@ import type { Vault, CreateVaultInput } from '@shared/types';
 import { api } from '@renderer/ipc';
 import { isDistinctVaultColor, nearestDistinctColor } from '@shared/constants/vaultColors';
 
-/**
- * Vault display order lives in localStorage rather than the database.
- * The schema is frozen (see CLAUDE.md), and `vaults` has no sort column, so
- * ordering is a per-device preference for now. If it ever needs to sync,
- * this is the seam to replace with a `sortOrder` column.
- */
+/** Vault display order, per device in localStorage: `vaults` has no sort column. */
 const ORDER_KEY = 'cord-vault-order';
 
 function readOrder(): string[] {
@@ -104,8 +99,6 @@ export const useVaultStore = create<VaultStore>((set, get) => ({
     const stale = get().vaults.filter((v) => !isDistinctVaultColor(v.color));
     if (stale.length === 0) return 0;
 
-    // Sequential rather than parallel: each update appends to operation_log,
-    // and a burst of concurrent writes buys nothing on a handful of vaults.
     for (const vault of stale) {
       await api.vaults.update(vault.id, { color: nearestDistinctColor(vault.color) });
     }

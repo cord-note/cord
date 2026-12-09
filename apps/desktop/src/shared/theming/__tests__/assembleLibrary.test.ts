@@ -31,8 +31,8 @@ describe('assembleLibrary', () => {
   });
 });
 
-// cord-core's raw scan of the shared fixture library, assembled here, must give
-// what the old sidecar gave (recorded in scan.assembled.json before it was deleted).
+// cord-core's raw scan of the shared fixture library, assembled here, must
+// match scan.assembled.json.
 describe('assembleLibrary on the shared fixture', () => {
   it('gives exactly the recorded library', () => {
     const dir = join(import.meta.dir, '../../../../../../crates/cord-core/fixtures/themes');

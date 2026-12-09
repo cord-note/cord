@@ -60,10 +60,6 @@ export function setSetting<K extends SettingKey>(key: K, value: SettingValues[K]
   useSettings.getState().set(key, value);
 }
 
-export function resetSetting(key: SettingKey): void {
-  useSettings.getState().reset(key);
-}
-
 /**
  * `n` clamped to a number setting's range and rounded to its step — for
  * values that come from a drag rather than from the setting's own control.
