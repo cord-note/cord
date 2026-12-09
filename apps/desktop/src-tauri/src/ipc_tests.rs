@@ -261,6 +261,20 @@ fn agent_settings_through_ipc() {
 }
 
 #[test]
+fn a_new_token_wakes_the_agent_server() {
+    let h = harness();
+    h.ok("auth_register", json!({ "data": { "username": "ola", "password": "pw-long-enough" } }));
+    let state = h._app.state::<crate::mcp::server::McpState>();
+    // Drain the wake left by signing in, so only the token's wake is seen.
+    let woke = |s: &crate::mcp::server::McpState| {
+        tauri::async_runtime::block_on(async { tokio::time::timeout(std::time::Duration::from_millis(50), s.wake.notified()).await.is_ok() })
+    };
+    woke(&state);
+    h.ok("agents_new_token", json!({}));
+    assert!(woke(&state), "without a wake the server never starts, since nothing polls");
+}
+
+#[test]
 fn settings_and_attachments_need_a_user() {
     let h = harness();
     assert!(h.call("settings_read", json!({ "file": "settings" })).is_err());

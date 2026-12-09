@@ -119,9 +119,11 @@ pub async fn agents_clients(state: State<'_, McpState>) -> Result<Value, String>
 }
 
 #[tauri::command]
-pub async fn agents_new_token(core: State<'_, Shared>) -> Result<Value, String> {
+pub async fn agents_new_token(core: State<'_, Shared>, state: State<'_, McpState>) -> Result<Value, String> {
     let user = core.me()?;
     let token = agents::new_token(&core.layout, &user).map_err(err)?;
+    // A new token changes the settings: the server starts or restarts with it.
+    settle(&state);
     Ok(json!({ "token": token }))
 }
 
