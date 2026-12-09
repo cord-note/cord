@@ -1,12 +1,5 @@
-// Vault colour palette.
-//
-// Previously duplicated between SettingsPage (12 colours) and VaultSidebar
-// (the same list minus #dce775), which meant a randomly-created vault could
-// never get one of the colours the settings picker offered. Single source now.
-//
-// The palette is laid out as a "digital palette": 12 hue families across,
-// 4 shades down. Row index 1 (BASE) is the original 12-colour list, so every
-// vault created before this change keeps a colour that still exists here.
+// Vault colour palette: 12 hue families across, 4 shades down. Row 1 (BASE)
+// is the original 12-colour list, so older vaults keep a colour that exists here.
 
 export interface VaultColorFamily {
   /** Human-readable hue name, used for the swatch tooltip. */
@@ -104,8 +97,7 @@ const NEUTRAL_SATURATION = 0.25;
  *
  * Matching is done in HSL and led by hue, not by RGB distance. Plain RGB
  * distance is dominated by lightness, which sent pale green to slate — the
- * four shades of one hue family have to land on that family's curated colour,
- * because that is the whole promise of the setting.
+ * four shades of one hue family have to land on that family's curated colour.
  *
  * Near-greys are matched among the curated neutrals only, by lightness: their
  * hue carries no information worth honouring.

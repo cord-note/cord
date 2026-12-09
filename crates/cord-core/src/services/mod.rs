@@ -1,4 +1,4 @@
-//! What the app asks of its data. One module per sidecar service it replaces.
+//! What the app asks of its data.
 
 pub mod annotations;
 pub mod attachments;

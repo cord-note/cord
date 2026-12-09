@@ -1,7 +1,4 @@
-/**
- * The renderer's one sanctioned console sink. Everything else logs through
- * here, so a structured logger can replace this without touching call sites.
- */
+/** The renderer's one console sink; everything else logs through here. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export function log(level: LogLevel, scope: string, message: string, data?: unknown): void {

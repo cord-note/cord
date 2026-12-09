@@ -62,20 +62,11 @@ pub fn read(s: &Session, id: &str) -> Result<Option<(String, Vec<u8>)>> {
         .optional()?;
     let Some((mime, sha)) = row else { return Ok(None) };
     let stored = std::fs::read(s.attachments_dir()?.join(sha))?;
-    Ok(Some((mime, unseal(stored)?)))
+    Ok(Some((mime, stored)))
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// Encryption prep: the one place stored file bytes are transformed.
-fn seal(plain: &[u8]) -> Vec<u8> {
-    plain.to_vec()
-}
-
-fn unseal(stored: Vec<u8>) -> Result<Vec<u8>> {
-    Ok(stored)
 }
 
 pub(crate) fn write_file(dir: &Path, sha: &str, bytes: &[u8]) -> Result<()> {
@@ -85,7 +76,7 @@ pub(crate) fn write_file(dir: &Path, sha: &str, bytes: &[u8]) -> Result<()> {
     }
     std::fs::create_dir_all(dir)?;
     let tmp = dir.join(format!("{sha}.tmp"));
-    std::fs::write(&tmp, seal(bytes))?;
+    std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
 }

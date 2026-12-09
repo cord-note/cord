@@ -3,8 +3,7 @@ import { loadScenes } from './loadScenes';
 import { sanitizeThemeCss } from './sanitizeThemeCss';
 import type { LibraryTheme, RawTheme, RawThemeScan, ThemeLibraryScan } from '@shared/types';
 
-// Turns the files cord-core read off disk into the library the app shows: the
-// same result ThemeLibraryService.scan built from the disk directly.
+// Turns the files cord-core read off disk into the library the app shows.
 
 const BUILTIN_IDS = new Set(BUILTIN_THEMES.map((t) => t.id));
 
