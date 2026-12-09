@@ -1,5 +1,5 @@
 //! Every synced entity, where it lives, and the only functions that apply a
-//! value to it. Local writes and (later) the sync receiver both go through here.
+//! value to it. Local writes and the sync receiver both go through here.
 
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};

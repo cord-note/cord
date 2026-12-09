@@ -62,9 +62,7 @@
   color: var(--text-secondary);
 }
 
-/* Split new-note control. The caret is deliberately small and quiet — creating a
- * plain note is the overwhelmingly common action, and the kind choice should not
- * compete with it for attention. */
+/* Split new-note control: the button makes a note, the small caret picks the kind. */
 .newGroup {
   position: relative;
   display: flex;

@@ -7,9 +7,7 @@ import { useAuthStore } from './store/auth';
 import { checkForUpdate } from './updater';
 import { useIdleLock } from './hooks/useIdleLock';
 
-// Temporary port of the CordDB shell: TitleBar sits above everything,
-// LoginScreen shows until authenticated, then the notes workspace.
-// (Registry-driven routing is deferred until the migration settles.)
+// TitleBar sits above everything; LoginScreen shows until unlocked, then the notes workspace.
 
 export function App() {
   const { check, user, checking } = useAuthStore();

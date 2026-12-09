@@ -12,7 +12,7 @@ use rusqlite::Connection;
 use crate::layout::DataLayout;
 use crate::Result;
 
-/// A raw 256-bit SQLCipher key. Unused until encryption is switched on.
+/// A raw 256-bit SQLCipher key.
 pub struct DbKey([u8; 32]);
 
 impl DbKey {

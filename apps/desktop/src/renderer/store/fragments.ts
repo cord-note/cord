@@ -15,7 +15,7 @@ interface FragmentStore {
   reset:           () => void;
 }
 
-export const useFragmentStore = create<FragmentStore>((set, get) => ({
+export const useFragmentStore = create<FragmentStore>((set) => ({
   annotations:   {},
   pendingScroll: null,
 

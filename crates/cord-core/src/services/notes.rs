@@ -30,7 +30,7 @@ pub(crate) fn list_item(r: &Row<'_>) -> rusqlite::Result<NoteListItem> {
     })
 }
 
-/// Live notes in a vault, least recently updated first (as the sidecar).
+/// Live notes in a vault, least recently updated first.
 pub fn list(s: &Session, vault_id: &str) -> Result<Vec<NoteListItem>> {
     query(s, "n.deleted_at IS NULL ORDER BY n.updated_at, n.id", vault_id)
 }

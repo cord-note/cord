@@ -1,10 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 
-// Who is allowed to replace Cord's files. On a .deb, .rpm or AUR install that
-// is the system package manager and nothing else, so the update check must not
-// even run there — see app_updater_supported in src-tauri/src/commands/app.rs.
-// An unwanted prompt is the mild failure; downloadAndInstall writing over
-// package-manager-owned files is the other one.
+// On a .deb, .rpm or AUR install only the package manager replaces Cord's
+// files, so the update check must not run there (see app_updater_supported).
 
 const calls: string[] = [];
 let supported: boolean;

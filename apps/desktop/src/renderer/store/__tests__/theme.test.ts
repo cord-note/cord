@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 
-// Theme and colour mode are settings now. The theme store still owns which
+// Theme and colour mode are settings. The theme store owns which
 // theme is actually shown: a saved augment theme shows the default until its
 // augment registers, and the saved choice is never overwritten by the fallback.
 

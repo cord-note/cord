@@ -6,7 +6,7 @@ use rusqlite::{params, Connection};
 use crate::hlc::Hlc;
 use crate::Result;
 
-/// First payload byte. Leaves room for encrypted payloads later.
+/// First payload byte: the payload format.
 pub const PAYLOAD_FORMAT_V1: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
