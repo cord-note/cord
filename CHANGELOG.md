@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.0.6 - 2026-12-09
+
+### Added
+
+- **Agents on this device.** One switch in the Agents tab turns agents off for the whole computer: no server and nothing running in the background, for every user. Your settings and history stay, and the tab and its sidebar icon show that agents are off.
+- **Pause for an hour.** Stop agents for an hour without changing any settings; they come back on their own.
+- **Connected clients.** See which agent apps are connected, when they last called and how often, and block one by name.
+- **Per-tool control.** Switch any single tool off.
+- **Status and stats.** Calls and errors today, clients connected now, the last error, and since when the server has been running. Activity shows which client made each call and can be filtered by client.
+
+### Changed
+
+- The agent server no longer checks anything once a second. It wakes only when something changes, so it uses no CPU while no agent calls it.
+- The Agents tab has a new icon.
+
 ## 3.0.0 - 2026-11-27
 
 The stable release of 3.0. It is the same code as 3.0.0-beta.1, which turned up no issues in testing. Everything listed under 3.0.0-beta.1 below is new in 3.0.0.
