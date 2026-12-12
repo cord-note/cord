@@ -1,5 +1,4 @@
 // Typed wrapper around Tauri invoke().
-// Mirrors the old window.cordAPI shape so CordDB components need minimal edits.
 // Each method name maps 1:1 to a Rust command name in src-tauri/src/commands/.
 
 import { invoke } from '@tauri-apps/api/core';

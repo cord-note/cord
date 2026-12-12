@@ -55,8 +55,7 @@ export default function SettingsPage() {
   }, [settingsTab]);
 
   // Highlight the chapter being read: the last one whose top has passed a line
-  // a little below the header. The observer this replaces only saw sections
-  // that crossed its edge, so a short section above could keep the highlight.
+  // a little below the header. Edge-crossing observers miss short sections.
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || jsonOpen) return;

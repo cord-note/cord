@@ -172,10 +172,8 @@ function CommandPill() {
     .filter((c) => !c.notepadOnly || isNotepad)
     .filter((c) => !q || c.label.toLowerCase().includes(q));
   // Title matches come from the already-loaded notes, so the list reacts on the
-  // first keystroke instead of waiting on a round trip. Body matches arrive
-  // from the same backend search the Notes tab uses and are merged in when they
-  // land — the palette used to filter titles only, so a note whose body held
-  // the term was findable in the Notes tab and invisible here.
+  // first keystroke. Body matches arrive from the same search the Notes tab
+  // uses and are merged in when they land.
   const titleHits = q
     ? notes.filter((n) => (n.title || '').toLowerCase().includes(q))
     : [];

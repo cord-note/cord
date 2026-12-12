@@ -43,9 +43,7 @@
   -webkit-app-region: no-drag;
 }
 
-/* Borderless: the pill sits on the title bar's own surface, and an outline
-   around it plus the dropdown's outline read as two nested frames. The fill
-   alone is enough to mark it as a field. */
+/* Borderless: an outline here and the dropdown's would read as two nested frames. */
 .pill {
   display: flex;
   align-items: center;
@@ -171,7 +169,7 @@
   white-space: nowrap;
 }
 
-/* Keyboard shortcut — simple monospace text, no fancy pill */
+/* The row's shortcut, pushed to the right. */
 .dropRowKbd {
   display: inline-flex;
   margin-left: auto;

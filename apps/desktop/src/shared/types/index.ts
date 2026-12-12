@@ -1,6 +1,4 @@
-// DTOs that cross the IPC boundary.
-// Plain data shapes only — no classes, no methods.
-// The shapes that cross the IPC boundary to cord-core.
+// The shapes that cross the IPC boundary to cord-core. Plain data only.
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
@@ -8,12 +6,6 @@ export interface User {
   id: string;
   username: string;
   createdAt: number;
-}
-
-export interface AuthSession {
-  userId: string;
-  username: string;
-  loggedInAt: number;
 }
 
 export interface RegisterInput {
@@ -110,9 +102,8 @@ export interface UpdateVaultInput {
 // ─── Note ─────────────────────────────────────────────────────────────────────
 
 /**
- * A plain `note` is one continuous document. A `notepad` is a flat sequence of
- * addressable blocks — its document schema is `doc → block+`, so no content can
- * exist outside a block.
+ * Both kinds share one document format. A `notepad` shows it as addressable
+ * blocks (gutter, block menu); switching kind leaves the body alone.
  */
 export type NoteKind = 'note' | 'notepad';
 
@@ -163,9 +154,8 @@ export interface UnlinkedMention {
 // ─── Block ────────────────────────────────────────────────────────────────────
 
 /**
- * A row of the `blocks` index. Derived from `notes.body_json` on every save and
- * replaced wholesale — never authored directly, never the source of truth.
- * Authored per-block data (tags, links) lives in `fragments` under the same id.
+ * A row of the `blocks` index: derived from the note's body and rebuilt on
+ * every change, never authored directly.
  */
 export interface Block {
   id: string;
@@ -279,32 +269,6 @@ export interface CreateFragmentLinkInput {
   toNoteId?: string;
   toFragmentId?: string;
   toFragmentNoteId?: string;
-}
-
-// ─── Operation log ────────────────────────────────────────────────────────────
-
-export type EntityType = 'note' | 'vault' | 'tag' | 'link' | 'fragment' | 'attachment';
-export type OperationType = 'create' | 'update' | 'delete';
-
-export interface OperationLogEntry {
-  id: string;
-  vaultId: string;
-  entityType: EntityType;
-  entityId: string;
-  operation: OperationType;
-  payloadJson: string;
-  createdAt: number;
-  syncedAt: number | null;
-}
-
-// ─── Module system ────────────────────────────────────────────────────────────
-
-export interface CordModule {
-  id: string;
-  name: string;
-  version: string;
-  tier: 'free' | 'premium';
-  requires?: string[];
 }
 
 /** The user's hand-editable config files in Cord's config directory. */

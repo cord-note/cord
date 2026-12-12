@@ -13,11 +13,7 @@ import { LEGACY_KEYBINDINGS_KEY } from '../settings/migration';
 
 /**
  * Every keyboard shortcut in the app, in one place, editable from Settings.
- *
- * Shortcuts used to be spelled out at each call site — a string comparison in
- * NotesPage, another in NoteList, a Tiptap keymap in extensions.ts. Nothing
- * could enumerate them, so nothing could rebind them. This module owns the
- * catalogue; call sites ask it whether an event matches an action.
+ * Call sites ask this module whether an event matches an action.
  *
  * Accelerators are stored as canonical strings: modifiers in a fixed order,
  * joined with '+', e.g. `Mod+Shift+D`. `Mod` is the platform's primary

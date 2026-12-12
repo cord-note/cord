@@ -126,9 +126,7 @@
   margin-top: var(--space-0-5);
 }
 
-/* Filled rather than outlined. Settings is already a heavily ruled page —
-   section rules, palette frames, cards — and one more box around every field
-   was pure noise. The fill marks the field; focus is a ring. */
+/* Filled rather than outlined: the fill marks the field, focus is a ring. */
 .textInput {
   font-size: var(--text-base);
   color: var(--text-primary);
