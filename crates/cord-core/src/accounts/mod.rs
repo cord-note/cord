@@ -314,8 +314,14 @@ mod tests {
         BASE.get_or_init(|| nanoid::nanoid!())
     }
 
-    fn pw(name: &str) -> String {
-        format!("{}-{name}", base())
+    /// The same password for the whole run.
+    fn pw() -> String {
+        base().to_owned()
+    }
+
+    /// A different password on every call.
+    fn fresh() -> String {
+        nanoid::nanoid!()
     }
 
     fn short() -> String {
@@ -337,22 +343,22 @@ mod tests {
     fn registering_signs_in_and_preselects_the_user() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("  Ola ", &pw("a")).unwrap();
+        let u = a.register("  Ola ", &pw()).unwrap();
         assert_eq!((u.username.as_str(), u.has_pin, u.has_recovery_key), ("ola", false, false));
         assert!(l.user_dir(&u.id).unwrap().is_dir());
         let state = a.lock_screen().unwrap();
         assert_eq!(state.last_user_id.as_deref(), Some(u.id.as_str()));
         assert_eq!(state.users[0].username, "ola");
-        assert!(matches!(a.register("OLA", &pw("a")), Err(Error::Invalid(_))));
+        assert!(matches!(a.register("OLA", &pw()), Err(Error::Invalid(_))));
     }
 
     #[test]
     fn login_checks_the_password() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        a.register("ola", &pw("a")).unwrap();
-        assert!(a.login("Ola", &pw("a")).is_ok());
-        let e = a.login("ola", &pw("nope")).unwrap_err().to_string();
+        a.register("ola", &pw()).unwrap();
+        assert!(a.login("Ola", &pw()).is_ok());
+        let e = a.login("ola", &fresh()).unwrap_err().to_string();
         assert_eq!(e, "Invalid username or password");
     }
 
@@ -371,7 +377,7 @@ mod tests {
     fn pins_lock_after_five_wrong_tries_until_a_password_sign_in() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", &pw("a")).unwrap();
+        let u = a.register("ola", &pw()).unwrap();
         assert!(matches!(a.set_pin(&u.id, "12a4", None), Err(Error::Invalid(_))));
         assert!(a.set_pin(&u.id, "1234", None).unwrap().has_pin);
 
@@ -383,7 +389,7 @@ mod tests {
         let e = a.unlock_with_pin(&u.id, "1234").unwrap_err().to_string();
         assert_eq!(e, "Too many wrong PINs. Sign in with your password.");
 
-        a.login("ola", &pw("a")).unwrap();
+        a.login("ola", &pw()).unwrap();
         let ok = a.unlock_with_pin(&u.id, "1234").unwrap();
         assert!(ok.ok && ok.user.is_some());
     }
@@ -392,39 +398,41 @@ mod tests {
     fn replacing_a_pin_or_key_needs_the_password() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", &pw("a")).unwrap();
+        let u = a.register("ola", &pw()).unwrap();
         a.set_pin(&u.id, "1234", None).unwrap();
         assert!(matches!(a.set_pin(&u.id, "5678", None), Err(Error::Invalid(_))));
-        a.set_pin(&u.id, "5678", Some(pw("a").as_str())).unwrap();
+        a.set_pin(&u.id, "5678", Some(pw().as_str())).unwrap();
         a.issue_recovery_key(&u.id, None).unwrap();
-        assert!(matches!(a.issue_recovery_key(&u.id, Some(pw("nope").as_str())), Err(Error::Invalid(_))));
-        assert!(a.issue_recovery_key(&u.id, Some(pw("a").as_str())).is_ok());
+        assert!(matches!(a.issue_recovery_key(&u.id, Some(fresh().as_str())), Err(Error::Invalid(_))));
+        assert!(a.issue_recovery_key(&u.id, Some(pw().as_str())).is_ok());
     }
 
     #[test]
     fn a_recovery_key_resets_the_password_once() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", &pw("a")).unwrap();
+        let u = a.register("ola", &pw()).unwrap();
         a.set_pin(&u.id, "1234", None).unwrap();
         let key = a.issue_recovery_key(&u.id, None).unwrap();
 
-        assert!(a.recover("ola", "WRONG-KEY", &pw("new")).is_err());
-        let back = a.recover("ola", &key.to_lowercase(), &pw("new")).unwrap();
+        let next = fresh();
+        assert!(a.recover("ola", "WRONG-KEY", &next).is_err());
+        let back = a.recover("ola", &key.to_lowercase(), &next).unwrap();
         assert_eq!((back.has_pin, back.has_recovery_key), (false, false));
-        assert!(a.login("ola", &pw("new")).is_ok());
-        assert!(a.recover("ola", &key, &pw("again")).is_err(), "a key is spent once used");
+        assert!(a.login("ola", &next).is_ok());
+        assert!(a.recover("ola", &key, &fresh()).is_err(), "a key is spent once used");
     }
 
     #[test]
     fn password_change_and_check() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", &pw("a")).unwrap();
-        assert!(a.verify_password(&u.id, &pw("nope")).is_err());
-        a.change_password(&u.id, &pw("a"), &pw("b")).unwrap();
-        assert!(a.verify_password(&u.id, &pw("b")).is_ok());
-        assert!(a.change_password(&u.id, &pw("a"), &pw("x")).is_err());
+        let u = a.register("ola", &pw()).unwrap();
+        assert!(a.verify_password(&u.id, &fresh()).is_err());
+        let next = fresh();
+        a.change_password(&u.id, &pw(), &next).unwrap();
+        assert!(a.verify_password(&u.id, &next).is_ok());
+        assert!(a.change_password(&u.id, &pw(), &fresh()).is_err());
     }
 
     #[test]
@@ -433,12 +441,12 @@ mod tests {
         let a = fast(&c, &l);
         let e = a.register("ola", &short()).unwrap_err().to_string();
         assert_eq!(e, "Password must be at least 8 characters");
-        assert!(matches!(a.register("   ", &pw("a")), Err(Error::Invalid(_))));
-        let u = a.register("ola", &pw("a")).unwrap();
-        assert!(a.change_password(&u.id, &pw("a"), &short()).is_err());
-        assert!(a.login("ola", &pw("a")).is_ok(), "a refused change keeps the old password");
+        assert!(matches!(a.register("   ", &pw()), Err(Error::Invalid(_))));
+        let u = a.register("ola", &pw()).unwrap();
+        assert!(a.change_password(&u.id, &pw(), &short()).is_err());
+        assert!(a.login("ola", &pw()).is_ok(), "a refused change keeps the old password");
         let key = a.issue_recovery_key(&u.id, None).unwrap();
         assert!(a.recover("ola", &key, &short()).is_err());
-        assert!(a.recover("ola", &key, &pw("long")).is_ok(), "a refused recovery does not spend the key");
+        assert!(a.recover("ola", &key, &fresh()).is_ok(), "a refused recovery does not spend the key");
     }
 }
