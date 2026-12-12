@@ -202,9 +202,7 @@
   cursor: default;
 }
 
-/* Connections is shipping later. The cursor changing on hover is the only
-   feedback a disabled control can give, and "unavailable" is the honest
-   message — a pointer would promise a click that does nothing. */
+/* A disabled button: a pointer would promise a click that does nothing. */
 .comingSoon:disabled { cursor: not-allowed; }
 
 .railExpanded .navBtn {

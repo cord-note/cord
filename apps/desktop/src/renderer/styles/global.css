@@ -49,8 +49,7 @@
   --danger:          #e05c5c;
   --danger-hover-bg: rgba(224, 92, 92, 0.12);
   --danger-border:   rgba(224, 92, 92, 0.3);
-  /* Muted, in the same family as --danger. The old #c42b1c was the Windows
-     system red and read far louder than every other destructive control. */
+  /* Muted, in the same family as --danger. */
   --close-hover-bg:  #c25b5b;
   --close-hover-fg:  #fdf3f3;
 
@@ -189,8 +188,7 @@
    ════════════════════════════════════════════════════════════════════════════ */
 
 [data-scheme="light"] {
-  /* Light surfaces sit in the mid-tones rather than near-white — a full-bleed
-     near-white editor is fatiguing under sustained reading. */
+  /* Light surfaces sit in the mid-tones, not near-white. */
   --bg:          #e8e8e8;
   --bg-sidebar:  #dedede;
   --bg-panel:    #dedede;
@@ -201,13 +199,10 @@
 
   --border:        #c6c6c6;
   --border-strong: #ababab;
-  /* Previously only defined in :root, so light mode inherited a near-black
-     border colour. */
   --border-muted:  #d2d2d2;
 
   --text-primary:   #1a1a1a;
   --text-secondary: #4f4f4f;
-  /* #aaa fell below 3:1 against the new background. */
   --text-muted:     #7d7d7d;
 
   /* mono-light accent */

@@ -112,9 +112,7 @@ registerSetting({
   title: 'Use distinct vault colors',
   description: 'Limit the palette to a curated set of high-contrast hues, and repaint existing vaults with their nearest match.',
   default: false,
-  // Turning it on is not just a filter on the picker — it repaints the vaults
-  // you already have. A rail where half the dots come from the curated set and
-  // half don't defeats the point of the setting.
+  // Turning it on also repaints the vaults you already have.
   onUserChange: (on) => {
     if (!on) return;
     useVaultStore.getState().applyDistinctColors().catch((err: unknown) => {

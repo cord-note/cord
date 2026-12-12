@@ -8,9 +8,7 @@ interface KeyChordProps {
 }
 
 /**
- * A shortcut drawn as keycaps — one per key, in the UI font — rather than as a
- * monospace `Ctrl+Shift+X` string, which read as code and depended on which
- * monospace fonts happened to be installed.
+ * A shortcut drawn as keycaps, one per key, in the UI font.
  */
 export function KeyChord({ accel, size = 'md' }: KeyChordProps) {
   const keys = accelKeys(accel);
