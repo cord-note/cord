@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.8 - 2026-12-12
+
+### Changed
+
+- **New passwords need at least 8 characters.** This applies when you create an account, change your password or reset it with a recovery key. Passwords you already have keep working.
+- Usernames can no longer be blank.
+
+### Fixed
+
+- Switching vaults quickly could show the previous vault's notes when its list arrived last.
+- Opening notes quickly could show the links, tags or unlinked mentions of the note you had just left.
+- Search results from an older query could replace the results of the newer one.
+
 ## 3.0.6 - 2026-12-09
 
 ### Added
