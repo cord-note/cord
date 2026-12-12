@@ -52,7 +52,7 @@ export function ChangePasswordFlow({ onClose }: { onClose: () => void }) {
       <StepDots index={1} count={2} />
       <p className={styles.intro}>Choose a new password.</p>
       <Field id="pw-flow-new" label="New password" value={next} onChange={setNext}
-        autoComplete="new-password" autoFocus disabled={busy} />
+        autoComplete="new-password" placeholder="At least 8 characters" autoFocus disabled={busy} />
       <Field id="pw-flow-repeat" label="Repeat new password" value={repeat} onChange={setRepeat}
         autoComplete="new-password" disabled={busy} />
       <InlineError error={error} />

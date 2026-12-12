@@ -138,6 +138,10 @@ impl<'a> Accounts<'a> {
     /// Registering signs you in; setup continues with a PIN.
     pub fn register(&self, username: &str, password: &str) -> Result<AuthUser> {
         let name = clean_username(username);
+        if name.is_empty() {
+            return Err(Error::Invalid("Choose a username".into()));
+        }
+        check_new_password(password)?;
         if self.find_by_username(&name)?.is_some() {
             return Err(Error::Invalid("That username is taken".into()));
         }
@@ -201,6 +205,7 @@ impl<'a> Accounts<'a> {
     }
 
     pub fn change_password(&self, user_id: &str, current: &str, new: &str) -> Result<()> {
+        check_new_password(new)?;
         let row = self.require(user_id)?;
         self.require_password(&row, Some(current))?;
         self.conn.execute("UPDATE users SET password_hash = ?1 WHERE id = ?2", params![self.hash(new)?, row.id])?;
@@ -224,6 +229,7 @@ impl<'a> Accounts<'a> {
     /// Forgotten password: the key sets a new one and signs in. The key is
     /// spent and the PIN goes with the old password.
     pub fn recover(&self, username: &str, recovery_key: &str, new_password: &str) -> Result<AuthUser> {
+        check_new_password(new_password)?;
         let row = self.find_by_username(username)?.filter(|r| {
             r.recovery_key_hash.as_deref().is_some_and(|h| password::verify(&recovery::normalise(recovery_key), h))
         });
@@ -283,6 +289,16 @@ fn clean_username(username: &str) -> String {
     username.trim().to_lowercase()
 }
 
+/// Shortest new password. Existing passwords are not checked.
+pub const MIN_PASSWORD_CHARS: usize = 8;
+
+fn check_new_password(password: &str) -> Result<()> {
+    if password.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(Error::Invalid(format!("Password must be at least {MIN_PASSWORD_CHARS} characters")));
+    }
+    Ok(())
+}
+
 fn is_pin(pin: &str) -> bool {
     (4..=6).contains(&pin.len()) && pin.bytes().all(|b| b.is_ascii_digit())
 }
@@ -307,21 +323,21 @@ mod tests {
     fn registering_signs_in_and_preselects_the_user() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("  Ola ", "pw").unwrap();
+        let u = a.register("  Ola ", "password").unwrap();
         assert_eq!((u.username.as_str(), u.has_pin, u.has_recovery_key), ("ola", false, false));
         assert!(l.user_dir(&u.id).unwrap().is_dir());
         let state = a.lock_screen().unwrap();
         assert_eq!(state.last_user_id.as_deref(), Some(u.id.as_str()));
         assert_eq!(state.users[0].username, "ola");
-        assert!(matches!(a.register("OLA", "x"), Err(Error::Invalid(_))));
+        assert!(matches!(a.register("OLA", "password"), Err(Error::Invalid(_))));
     }
 
     #[test]
     fn login_checks_the_password() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        a.register("ola", "pw").unwrap();
-        assert!(a.login("Ola", "pw").is_ok());
+        a.register("ola", "password").unwrap();
+        assert!(a.login("Ola", "password").is_ok());
         let e = a.login("ola", "nope").unwrap_err().to_string();
         assert_eq!(e, "Invalid username or password");
     }
@@ -341,7 +357,7 @@ mod tests {
     fn pins_lock_after_five_wrong_tries_until_a_password_sign_in() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", "pw").unwrap();
+        let u = a.register("ola", "password").unwrap();
         assert!(matches!(a.set_pin(&u.id, "12a4", None), Err(Error::Invalid(_))));
         assert!(a.set_pin(&u.id, "1234", None).unwrap().has_pin);
 
@@ -353,7 +369,7 @@ mod tests {
         let e = a.unlock_with_pin(&u.id, "1234").unwrap_err().to_string();
         assert_eq!(e, "Too many wrong PINs. Sign in with your password.");
 
-        a.login("ola", "pw").unwrap();
+        a.login("ola", "password").unwrap();
         let ok = a.unlock_with_pin(&u.id, "1234").unwrap();
         assert!(ok.ok && ok.user.is_some());
     }
@@ -362,38 +378,53 @@ mod tests {
     fn replacing_a_pin_or_key_needs_the_password() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", "pw").unwrap();
+        let u = a.register("ola", "password").unwrap();
         a.set_pin(&u.id, "1234", None).unwrap();
         assert!(matches!(a.set_pin(&u.id, "5678", None), Err(Error::Invalid(_))));
-        a.set_pin(&u.id, "5678", Some("pw")).unwrap();
+        a.set_pin(&u.id, "5678", Some("password")).unwrap();
         a.issue_recovery_key(&u.id, None).unwrap();
         assert!(matches!(a.issue_recovery_key(&u.id, Some("nope")), Err(Error::Invalid(_))));
-        assert!(a.issue_recovery_key(&u.id, Some("pw")).is_ok());
+        assert!(a.issue_recovery_key(&u.id, Some("password")).is_ok());
     }
 
     #[test]
     fn a_recovery_key_resets_the_password_once() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", "pw").unwrap();
+        let u = a.register("ola", "password").unwrap();
         a.set_pin(&u.id, "1234", None).unwrap();
         let key = a.issue_recovery_key(&u.id, None).unwrap();
 
-        assert!(a.recover("ola", "WRONG-KEY", "new").is_err());
-        let back = a.recover("ola", &key.to_lowercase(), "new").unwrap();
+        assert!(a.recover("ola", "WRONG-KEY", "new-password").is_err());
+        let back = a.recover("ola", &key.to_lowercase(), "new-password").unwrap();
         assert_eq!((back.has_pin, back.has_recovery_key), (false, false));
-        assert!(a.login("ola", "new").is_ok());
-        assert!(a.recover("ola", &key, "again").is_err(), "a key is spent once used");
+        assert!(a.login("ola", "new-password").is_ok());
+        assert!(a.recover("ola", &key, "again-password").is_err(), "a key is spent once used");
     }
 
     #[test]
     fn password_change_and_check() {
         let (_d, l, c) = setup();
         let a = fast(&c, &l);
-        let u = a.register("ola", "pw").unwrap();
+        let u = a.register("ola", "password").unwrap();
         assert!(a.verify_password(&u.id, "nope").is_err());
-        a.change_password(&u.id, "pw", "pw2").unwrap();
-        assert!(a.verify_password(&u.id, "pw2").is_ok());
-        assert!(a.change_password(&u.id, "pw", "x").is_err());
+        a.change_password(&u.id, "password", "password2").unwrap();
+        assert!(a.verify_password(&u.id, "password2").is_ok());
+        assert!(a.change_password(&u.id, "password", "x").is_err());
+    }
+
+    #[test]
+    fn new_passwords_need_eight_characters_and_a_username() {
+        let (_d, l, c) = setup();
+        let a = fast(&c, &l);
+        let e = a.register("ola", "short").unwrap_err().to_string();
+        assert_eq!(e, "Password must be at least 8 characters");
+        assert!(matches!(a.register("   ", "password"), Err(Error::Invalid(_))));
+        let u = a.register("ola", "password").unwrap();
+        assert!(a.change_password(&u.id, "password", "short").is_err());
+        assert!(a.login("ola", "password").is_ok(), "a refused change keeps the old password");
+        let key = a.issue_recovery_key(&u.id, None).unwrap();
+        assert!(a.recover("ola", &key, "short").is_err());
+        assert!(a.recover("ola", &key, "long-enough").is_ok(), "a refused recovery does not spend the key");
     }
 }

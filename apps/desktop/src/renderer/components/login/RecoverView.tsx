@@ -29,7 +29,7 @@ export function RecoverView() {
       />
       <PasswordField
         id="auth-password" label="New password" value={password} onChange={setPassword}
-        autoComplete="new-password" disabled={loading}
+        autoComplete="new-password" placeholder="At least 8 characters" disabled={loading}
       />
       <PasswordField
         id="auth-confirm" label="Repeat password" value={confirm} onChange={setConfirm}
