@@ -68,6 +68,7 @@ export function Field(props: {
   autoComplete?: string;
   autoFocus?: boolean;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   const pin = props.type === 'pin';
   return (
@@ -84,6 +85,7 @@ export function Field(props: {
         onChange={(e) => props.onChange(pin ? e.target.value.replace(/\D/g, '').slice(0, 6) : e.target.value)}
         autoFocus={props.autoFocus}
         disabled={props.disabled}
+        placeholder={props.placeholder}
       />
     </label>
   );

@@ -16,10 +16,26 @@ const note = (id: string, vaultId: string, text: string): Note => ({
 const db = new Map<string, Note>();
 const listItem = ({ bodyJson: _body, ...item }: Note): NoteListItem => item;
 
+// A held key makes that reply wait until the test releases it.
+const held = new Map<string, Promise<void>>();
+function hold(key: string): () => void {
+  let release = (): void => {};
+  held.set(key, new Promise<void>((r) => { release = r; }));
+  return () => { held.delete(key); release(); };
+}
+const gate = (key: string): Promise<void> => held.get(key) ?? Promise.resolve();
+
 mock.module('@renderer/ipc', () => ({
   api: {
     notes: {
-      list: async (vaultId: string) => [...db.values()].filter((n) => n.vaultId === vaultId).map(listItem),
+      list: async (vaultId: string) => {
+        await gate(`list:${vaultId}`);
+        return [...db.values()].filter((n) => n.vaultId === vaultId).map(listItem);
+      },
+      getLinks: async (id: string) => {
+        await gate(`links:${id}`);
+        return { backlinks: [{ id: `to-${id}` }], outbound: [] };
+      },
       get: async (id: string) => db.get(id) ?? null,
       update: async (id: string, input: Partial<Note>) => {
         const updated = { ...db.get(id)!, ...input };
@@ -93,5 +109,39 @@ describe('notes store across vault switches', () => {
     await settle();
     expect(useNoteStore.getState().activeNoteId).toBe('a2');
     expect(editorNote()?.bodyJson).toBe(body('second'));
+  });
+});
+
+describe('notes store with replies out of order', () => {
+  beforeEach(() => {
+    db.clear();
+    held.clear();
+    db.set('a', note('a', 'v1', 'alpha content'));
+    db.set('b', note('b', 'v2', 'beta content'));
+    useNoteStore.getState().reset();
+  });
+
+  it('keeps the newest vault when an older list arrives last', async () => {
+    const releaseV1 = hold('list:v1');
+    const first = useNoteStore.getState().loadNotes('v1');
+    await useNoteStore.getState().loadNotes('v2');
+    releaseV1();
+    await first;
+    await settle();
+    expect(useNoteStore.getState().notes.map((n) => n.id)).toEqual(['b']);
+    expect(useNoteStore.getState().activeNoteId).toBe('b');
+  });
+
+  it('drops links that arrive after another note was opened', async () => {
+    db.set('a2', note('a2', 'v1', 'second'));
+    await useNoteStore.getState().loadNotes('v1');
+    await settle();
+    const releaseA = hold('links:a');
+    const stale = useNoteStore.getState().loadLinks('a');
+    await useNoteStore.getState().setActiveNote('a2');
+    await useNoteStore.getState().loadLinks('a2');
+    releaseA();
+    await stale;
+    expect(useNoteStore.getState().backlinks).toEqual([{ id: 'to-a2' }] as never);
   });
 });

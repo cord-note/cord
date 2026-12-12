@@ -25,7 +25,7 @@ export function RegisterView() {
       />
       <PasswordField
         id="auth-password" label="Password" value={password} onChange={setPassword}
-        autoComplete="new-password" placeholder="You’ll need it to change your PIN" disabled={loading}
+        autoComplete="new-password" placeholder="At least 8 characters" disabled={loading}
       />
       <PasswordField
         id="auth-confirm" label="Repeat password" value={confirm} onChange={setConfirm}

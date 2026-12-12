@@ -57,6 +57,10 @@ function toNote(item: NoteListItem): Note {
  */
 const loadedBodies = new Set<string>();
 
+// Bumped per request; a reply that is no longer the newest is dropped.
+let notesRequest = 0;
+let searchRequest = 0;
+
 /** Whether note `id` holds its stored body, so the editor may open it. */
 export function isNoteBodyLoaded(id: string): boolean {
   return loadedBodies.has(id);
@@ -81,7 +85,9 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
   }); },
 
   loadNotes: async (vaultId) => {
+    const request = ++notesRequest;
     const items = await api.notes.list(vaultId);
+    if (request !== notesRequest) return;
     const previous = new Map(get().notes.map((n) => [n.id, n]));
     // Keep bodies already fetched; everything else is a placeholder, and only
     // the bodies actually carried over count as loaded.
@@ -214,12 +220,13 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
 
   loadLinks: async (noteId) => {
     const links = await api.notes.getLinks(noteId);
+    if (get().activeNoteId !== noteId) return;
     set({ backlinks: links.backlinks, outboundLinks: links.outbound });
   },
 
   loadNoteTags: async (noteId) => {
     const activeNoteTags = await api.tags.getForNote(noteId);
-    set({ activeNoteTags });
+    if (get().activeNoteId === noteId) set({ activeNoteTags });
   },
 
   attachTag: async (noteId, tagId) => {
@@ -227,32 +234,35 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
     const vaultId = get().notes.find((n) => n.id === noteId)?.vaultId;
     if (vaultId) await useTagStore.getState().reloadNoteTagMap(vaultId);
     const activeNoteTags = await api.tags.getForNote(noteId);
-    set({ activeNoteTags });
+    if (get().activeNoteId === noteId) set({ activeNoteTags });
   },
 
   detachTag: async (noteId, tagId) => {
     await api.tags.detach(noteId, tagId);
     const vaultId = get().notes.find((n) => n.id === noteId)?.vaultId;
     if (vaultId) await useTagStore.getState().reloadNoteTagMap(vaultId);
+    if (get().activeNoteId !== noteId) return;
     set((s) => ({ activeNoteTags: s.activeNoteTags.filter((t) => t.id !== tagId) }));
   },
 
   setSearchQuery: (q) => set({ searchQuery: q }),
 
   searchNotes: async (vaultId, query) => {
+    const request = ++searchRequest;
     if (!query.trim()) { set({ searchResults: null }); return; }
     const items = await api.notes.search(vaultId, query);
+    if (request !== searchRequest) return;
     set({ searchResults: items.map(toNote) });
   },
 
-  clearSearch: () => set({ searchQuery: '', searchResults: null }),
+  clearSearch: () => { searchRequest++; set({ searchQuery: '', searchResults: null }); },
 
   loadUnlinkedMentions: async (noteId, vaultId) => {
     try {
       const unlinkedMentions = await api.notes.unlinkedMentions(noteId, vaultId);
-      set({ unlinkedMentions });
+      if (get().activeNoteId === noteId) set({ unlinkedMentions });
     } catch {
-      set({ unlinkedMentions: [] });
+      if (get().activeNoteId === noteId) set({ unlinkedMentions: [] });
     }
   },
 }));
